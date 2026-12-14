@@ -1,0 +1,130 @@
+import argparse
+from collections.abc import Callable
+from pathlib import Path
+
+import numpy as np
+
+from sorting.bubble import bubble_sort
+from sorting.insertion import insertion_sort
+from sorting.merge import merge_sort
+
+
+def generate_input_data(seed: int, array_size: int) -> list:
+    """Generate a `list` containing the integers `0:array_size` in a random order.
+
+    The output array contains the integers from `0` to `array_size-1` (inclusive).
+    The order of the elements is random, determined by the `seed` and a call to
+    `np.random.Generator.shuffle`.
+    """
+    rng = np.random.Generator(np.random.PCG64(seed=seed))
+
+    # Create the input data array here, shuffle it, and then return the shuffled
+    # values.
+
+
+def record_execution_time(
+    method: Callable[[list], list], input_data: list, *, repeats: int
+) -> float:
+    """Record the execution time of a sorting method.
+
+    Record the execution time of the sorting method `method` when called on the
+    `input_data`. This will be done `repeats` times, with the minimum recorded
+    execution time being returned by this function.
+
+    Args:
+        method: Callable[[list], list]
+            One of `bubble_sort`, `insertion_sort`, or `merge_sort`. The sorting
+            algorithm that will be executed on the `input_data`.
+        input_data: list
+            Input data to pass to the sorting method.
+        repeats: int
+            Number of repeats to run when recording execution time. Minimum
+            execution time across all repeats is returned.
+
+    Returns:
+        float:
+            Execution time of the sorting `method` on the `input_data`.
+    """
+    # Record the execution time for the method given, using the given number of repeats.
+    # Return the result.
+    #
+    # Hint: the command
+    # ```python
+    # method(input_data)
+    # ```
+    # will run the sorting algorithm.
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        prog="sorting-timing",
+        description="Python script for timing the execution of sorting algorithms when the input array sizes are scaled. "
+        "Saves the recorded execution times and the input sizes to a `.npz` file, so data can be later loaded and plotted.",
+    )
+    parser.add_argument(
+        "seed",
+        type=int,
+        nargs="?",
+        default=0,
+        help="RNG seed to use when shuffling data arrays.",
+    )
+    parser.add_argument(
+        "repeats",
+        type=int,
+        default=1,
+        help="Number of repeats for each call to a sorting algorithm. "
+        "Minimum execution time across all repeats is reported.",
+    )
+    parser.add_argument(
+        "-f",
+        "--fast",
+        action="store_true",
+        help="Use a smaller range of input sizes. "
+        "Helpful when running the script to see if the times are recorded correctly, as it reduces the runtime. "
+        "Do not pass this option if you want to gather runtime data for the complete range of input sizes.",
+    )
+    parser.add_argument(
+        "-s",
+        "--save",
+        type=Path,
+        default=Path(__file__).parent / ".." / "outputs" / "out.npz",
+        help="File to save generated scaling data to. Defaults to 'outputs/out.npz'.",
+    )
+
+    args = parser.parse_args()
+    save_to = Path(args.save)
+    save_to.parent.mkdir(exist_ok=True, parents=True)
+
+    if not args.fast:
+        input_sizes = np.unique(
+            np.logspace(0.0, 6.0, num=6 * 2 - 1, base=2.0, endpoint=True, dtype=int)
+        )
+    else:
+        input_sizes = np.unique(
+            np.logspace(0.0, 4.0, num=6 * 2 - 1, base=2.0, endpoint=True, dtype=int)
+        )
+    n_sizes = input_sizes.size
+
+    execution_times = {
+        "bubble": np.zeros_like(input_sizes, dtype=float),
+        "insertion": np.zeros_like(input_sizes, dtype=float),
+        "merge": np.zeros_like(input_sizes, dtype=float),
+    }
+
+    # Gather execution times whilst scaling input array sizes
+    for i, array_size in enumerate(input_sizes):
+        print(f"({i + 1} / {n_sizes}) Array size: {array_size}")
+        input_data = generate_input_data(seed=args.seed, array_size=array_size)
+
+        for method_name, method in [
+            ("bubble", bubble_sort),
+            ("insertion", insertion_sort),
+            ("merge", merge_sort),
+        ]:
+            print(f"\t{method_name}", end=": ", flush=True)
+            t_exe = record_execution_time(method, input_data, repeats=args.repeats)
+            execution_times[method_name][i] = t_exe
+            print(f"{t_exe:.2e}s", end="\n", flush=True)
+        print("\n", end="", flush=True)
+
+    np.savez(save_to, input_sizes=input_sizes, **execution_times)
